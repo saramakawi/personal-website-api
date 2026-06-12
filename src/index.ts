@@ -10,7 +10,14 @@ const PORT = process.env.PORT || 3001;
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-app.use(cors());
+app.use(cors({
+  origin: [
+    'https://saramakawi.com',
+    'https://www.saramakawi.com',
+    'http://localhost:5173',
+  ],
+}));
+
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
@@ -29,7 +36,7 @@ app.post('/api/contact', async (req, res) => {
 
   try {
     await resend.emails.send({
-      from: 'Contact Me <contact@saramakawi.com>', // Resend test sender
+      from: 'Sara Makawi - Get in Touch <contact@saramakawi.com>', // Resend test sender
       to: process.env.CONTACT_EMAIL || 'saramakawi@alumni.usc.edu',
       replyTo: email, // so you can reply directly to the sender
       subject: `New Message from ${name}`,
