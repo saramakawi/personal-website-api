@@ -1,25 +1,25 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import db from './db';
+import { Resend } from 'resend';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
-app.use(express.json()); // lets the server read JSON request bodies
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-// Health-check route to confirm the server works
+app.use(cors());
+app.use(express.json());
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-app.post('/api/contact', (req, res) => {
+app.post('/api/contact', async (req, res) => {
   const { name, email, message } = req.body;
 
-  // Basic validation
   if (!name || !email || !message) {
     return res.status(400).json({ error: 'All fields are required.' });
   }
@@ -27,17 +27,20 @@ app.post('/api/contact', (req, res) => {
     return res.status(400).json({ error: 'Invalid email address.' });
   }
 
-  const stmt = db.prepare(
-    'INSERT INTO contacts (name, email, message, created_at) VALUES (?, ?, ?, ?)'
-  );
-  stmt.run(name, email, message, new Date().toISOString());
+  try {
+    await resend.emails.send({
+      from: 'Contact Me <contact@saramakawi.com>', // Resend test sender
+      to: process.env.CONTACT_EMAIL || 'saramakawi@alumni.usc.edu',
+      replyTo: email, // so you can reply directly to the sender
+      subject: `New Message from ${name}`,
+      text: `From: ${name} (${email})\n\n${message}`,
+    });
 
-  res.status(201).json({ success: true, message: 'Message received!' });
-});
-
-app.get('/api/contacts', (req, res) => {
-  const rows = db.prepare('SELECT * FROM contacts ORDER BY created_at DESC').all();
-  res.json(rows);
+    res.status(201).json({ success: true, message: 'Message sent!' });
+  } catch (err) {
+    console.error('Email send failed:', err);
+    res.status(500).json({ error: 'Failed to send message.' });
+  }
 });
 
 app.listen(PORT, () => {
